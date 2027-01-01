@@ -95,14 +95,7 @@ namespace BTCPayServer.Vault
 
         AvaloniaSynchronizationContext Context = new AvaloniaSynchronizationContext();
 
-        internal async Task<bool> Authorize(OriginReason originReason)
-        {
-            var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            Context.Post((state) =>
-            {
-                MainViewModel.Authorize(originReason, tcs);
-            }, null);
-            return await tcs.Task;
-        }
+        internal Task<bool> Authorize(OriginReason originReason) =>
+            Dispatcher.UIThread.InvokeAsync(() => MainViewModel.Authorize(originReason));
     }
 }

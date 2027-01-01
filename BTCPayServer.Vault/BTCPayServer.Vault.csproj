@@ -30,6 +30,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="BTCPayServer.Vault.Tests" />
     <ProjectReference Include="..\BTCPayServer.Hwi\BTCPayServer.Hwi.csproj" />
   </ItemGroup>
 

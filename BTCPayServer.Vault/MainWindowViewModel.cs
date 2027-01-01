@@ -34,19 +34,20 @@ namespace BTCPayServer.Vault
 
         public MainWindowViewModel()
         {
-            this.Accept = new LambdaCommand(() =>
-            {
-                this.AuthorizedOrigins.Add(OriginReason);
-                OriginReason = null;
-                this.taskCompletionSource.TrySetResult(true);
-                this.taskCompletionSource = null;
-            });
-            this.Reject = new LambdaCommand(() =>
-            {
-                this.OriginReason = null;
-                this.taskCompletionSource.TrySetResult(false);
-                this.taskCompletionSource = null;
-            });
+            Accept = new LambdaCommand(() => CompletePrompt(true));
+            Reject = new LambdaCommand(() => CompletePrompt(false));
+        }
+
+        private void CompletePrompt(bool accepted)
+        {
+            if (pendingPrompt is not { } prompt)
+                return;
+
+            if (accepted)
+                AuthorizedOrigins.Add(OriginReason);
+            OriginReason = null;
+            pendingPrompt = null;
+            prompt.SetResult(accepted);
         }
 
         public event PropertyChangedEventHandler PropertyChanged;
@@ -116,7 +117,7 @@ namespace BTCPayServer.Vault
             {
                 return _OriginReason;
             }
-            set
+            private set
             {
                 if (_OriginReason != value)
                 {
@@ -195,28 +196,20 @@ namespace BTCPayServer.Vault
             }
         }
 
-        TaskCompletionSource<bool> taskCompletionSource;
-        internal void Authorize(OriginReason originReason, TaskCompletionSource<bool> tcs)
+        private TaskCompletionSource<bool> pendingPrompt;
+        internal Task<bool> Authorize(OriginReason originReason)
         {
             if (AuthorizedOrigins.Contains(originReason))
-            {
-                tcs.TrySetResult(true);
-                return;
-            }
+                return Task.FromResult(true);
 
-            if (taskCompletionSource != null)
-            {
-                if (_OriginReason != originReason)
-                    taskCompletionSource.TrySetResult(false);
-                else
-                    taskCompletionSource.Task.ContinueWith(result => taskCompletionSource?.TrySetResult(result.Result));
-                return;
-            }
-            else
-            {
-                OriginReason = originReason;
-                taskCompletionSource = tcs;
-            }
+            // Only requests for the displayed origin and permission share its decision.
+            if (pendingPrompt != null)
+                return OriginReason == originReason ? pendingPrompt.Task : Task.FromResult(false);
+
+            var prompt = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            pendingPrompt = prompt;
+            OriginReason = originReason;
+            return prompt.Task;
         }
     }
 }
